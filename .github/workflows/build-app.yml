@@ -1,0 +1,48 @@
+name: Build and Deploy
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  Build-and-Deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v6
+      - name: Show cache
+        run: npm config get cache
+      - name: ls cache
+        run: ls -al /home/runner/.npm/
+      - name: Download Experience Builder
+        # WARNING:
+        # THIS METHOD OF DOWNLOADING EXPERIENCE BUILDER MAY BREAK IF ESRI CHANGES HOW DOWNLOADS WORK IN THE FUTURE.
+        # IN OTHER WORDS, IT COULD BREAK AT ANY TIME.
+        # THERE IS NO WARRANTY OR GUARANTEE THAT THIS COMMAND WILL WORK IN THE FUTURE.
+        # ONLY USE THIS COMMAND IF YOU UNDERSTAND HOW IT IS BEING USED AND ARE COMFORTABLE FIXING IT IF IT BREAKS:
+        run: curl -o exb.zip "$(curl -s 'https://downloads.arcgis.com/dms/rest/download/secured/arcgis-experience-builder-1.20.zip?f=json&folder=software%2FExperienceBuilder%2F1.20' | python3 -c "import sys, json; print(json.load(sys.stdin)['url'])")"
+      - name: Download Node Modules Cache
+        run: curl -o node_modules_cache.zip "$(curl -s 'https://downloads.arcgis.com/dms/rest/download/secured/exb-1.20-node_modules-cache.zip?f=json&folder=software%2FExperienceBuilder%2F1.20' | python3 -c "import sys, json; print(json.load(sys.stdin)['url'])")"
+      - name: Files List
+        run: ls -al
+      - name: Unzip Node Modules Cache
+        run: unzip -q node_modules_cache.zip -d node_modules_cache
+      - name: Copy Node Modules Cache
+        run: cp -r node_modules_cache/exb-1.20-node_modules-cache/* /home/runner/.npm/
+      - name: ls new cache
+        run: ls -al /home/runner/.npm/
+      - name: Unzip Experience Builder
+        run: unzip -q exb.zip -d exb
+      - name: Copy Custom Widgets
+        run: cp -r widgets/* exb/client/your-extensions/widgets
+      - name: NPM install client folder
+        run: npm install --offline
+        working-directory: exb/client
+      - name: Build widgets
+        run: npm run build:for-download
+        working-directory: exb/client
+      - name: Deploy app zip to GH Pages
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: exb/client/dist-download/widgets
